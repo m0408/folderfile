@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>컴퓨터 나라의 보물찾기 (파일과 폴더)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap');
+        
+        body {
+            font-family: 'Nanum Gothic', sans-serif;
+            user-select: none;
+            background-color: #2563eb;
+            overflow: hidden;
+        }
+
+        .desktop {
+            height: calc(100vh - 120px);
+            background: linear-gradient(to bottom, #3b82f6, #1d4ed8);
+            position: relative;
+            padding: 20px;
+        }
+
+        .icon-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 20px;
+            align-content: start;
+        }
+
+        .icon {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 120px;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.1s;
+            color: white;
+            text-align: center;
+            position: relative;
+        }
+
+        .icon:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .icon.selected {
+            background-color: rgba(255, 255, 255, 0.25);
+            outline: 1px solid rgba(255, 255, 255, 0.4);
+        }
+
+        .folder-svg {
+            width: 64px;
+            height: 64px;
+            fill: #fbbf24;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+        }
+
+        .file-svg {
+            width: 54px;
+            height: 64px;
+            fill: #f3f4f6;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+        }
+
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .item-visual {
+            width: 280px;
+            height: 160px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 40px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+            margin-bottom: 30px;
+            border: 6px solid white;
+        }
+
+        .theme-money { background: linear-gradient(135deg, #ecfdf5 0%, #a7f3d0 100%); color: #047857; border-color: #059669; }
+        .theme-book { background: linear-gradient(135deg, #eff6ff 0%, #bfdbfe 100%); color: #1e40af; border-color: #3b82f6; }
+        .theme-socks { background: linear-gradient(135deg, #fef2f2 0%, #fecaca 100%); color: #991b1b; border-color: #ef4444; }
+        .theme-dust { background: linear-gradient(135deg, #f3f4f6 0%, #d1d5db 100%); color: #374151; border-color: #9ca3af; }
+        .theme-toy { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); color: #b45309; border-color: #f59e0b; }
+
+        .name-label {
+            margin-top: 8px;
+            font-size: 13px;
+            font-weight: bold;
+            padding: 2px 4px;
+            word-break: break-all;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+            min-width: 80px;
+            border-radius: 2px;
+        }
+
+        .name-input {
+            margin-top: 6px;
+            width: 100px;
+            font-size: 12px;
+            color: black;
+            padding: 2px;
+            text-align: center;
+            border-radius: 2px;
+            outline: none;
+            border: 2px solid #3b82f6;
+            background: white;
+        }
+
+        .breadcrumb {
+            background-color: #f8fafc;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: bold;
+            color: #1e3a8a;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .btn-back {
+            background-color: #cbd5e1;
+            color: #1e293b;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .btn-back:hover { background-color: #94a3b8; }
+    </style>
+</head>
+<body>
+
+    <div class="breadcrumb shadow-sm">
+        <button onclick="goBack()" class="btn-back transition-colors">◀ 뒤로</button>
+        <div class="flex items-center gap-2 overflow-hidden">
+            <div id="path-display" class="text-sm">우리집</div>
+        </div>
+    </div>
+
+    <div class="desktop" id="desktop" onclick="deselectAll()">
+        <div class="icon-container" id="icon-list"></div>
+    </div>
+
+    <!-- 하단 상태 표시줄 및 푸터 -->
+    <div class="h-[60px] bg-slate-900 flex items-center px-6 text-white justify-between">
+        <div class="flex items-center gap-4">
+            <span onclick="resetGame()" class="bg-red-600 hover:bg-red-500 px-3 py-1 rounded font-bold text-sm cursor-pointer">다시 시작</span>
+            <span id="hint-text" class="text-xs sm:text-sm text-slate-300 font-medium">보물은 이름이 엉뚱해요! 파일을 찾아 "따닥" 더블클릭 하세요.</span>
+        </div>
+        <div class="flex flex-col items-end">
+            <div id="clock" class="text-sm font-bold opacity-80 leading-none mb-1">00:00</div>
+            <div class="text-[10px] opacity-40 tracking-wider">Digital Life Academy @ 2026 명쌤</div>
+        </div>
+    </div>
+
+    <!-- 파일 내용 확인 팝업 -->
+    <div id="file-overlay" class="overlay" onclick="closeFile()">
+        <div class="flex flex-col items-center">
+            <div id="item-visual" class="item-visual animate-bounce"></div>
+            <h1 id="item-title" class="text-4xl font-black mb-3 text-yellow-400"></h1>
+            <p id="item-desc" class="text-xl mb-8 text-slate-200 max-w-xl"></p>
+            <button class="bg-blue-500 hover:bg-blue-400 text-white px-10 py-3 rounded-full font-bold text-lg">확인</button>
+        </div>
+    </div>
+
+    <script>
+        const distractors = [
+            { id: 'w1', name: '최상위수학.jpg', visual: "MATH", theme: "theme-book", desc: "수학 공부하려고 왔니? 어서 문제를 풀어보자!" },
+            { id: 'p1', name: '연필.png', visual: "✏️", theme: "theme-book", desc: "심이 뾰족한 연필이에요." },
+            { id: 'e1', name: '지우개.png', visual: "🧼", theme: "theme-dust", desc: "깨끗하게 지워주는 지우개예요." },
+            { id: 't1', name: '레고.png', visual: "🧱", theme: "theme-toy", desc: "잃어버렸던 레고 조각이 여기 있네!" },
+            { id: 'd1', name: '먼지.txt', visual: "☁️", theme: "theme-dust", desc: "콜록콜록! 먼지가 참 많아요." },
+            { id: 's1', name: '양말.png', visual: "🧦", theme: "theme-socks", desc: "꼬질꼬질 냄새나는 양말이에요!" },
+            { id: 'c1', name: '백원.png', visual: "🪙", theme: "theme-money", desc: "짤랑! 백 원을 찾았어요!" },
+            { id: 'r1', name: '리모컨.jpg', visual: "📺", theme: "theme-book", desc: "드디어 리모컨을 찾았네요!" },
+            { id: 'g1', name: '게임기.png', visual: "🎮", theme: "theme-toy", desc: "주말에만 할 수 있는 소중한 게임기예요." },
+            { id: 'h1', name: '티셔츠.png', visual: "👕", theme: "theme-socks", desc: "예쁘게 접힌 티셔츠예요." },
+            { id: 'b1', name: '바지.png', visual: "👖", theme: "theme-book", desc: "편안한 청바지 파일이네요." },
+            { id: 'a1', name: '일기장.txt', visual: "📔", theme: "theme-book", desc: "작년에 썼던 비밀 일기장이에요." },
+            { id: 'z1', name: '사탕껍질.png', visual: "🍬", theme: "theme-socks", desc: "이건 그냥 사탕 껍질이잖아요!" }
+        ];
+
+        let isMoneyFound = false; // 보물을 찾았는지 여부
+        let editingId = null;     // 현재 수정 중인 파일의 ID
+
+        const getRandomFileSystem = () => {
+            isMoneyFound = false;
+            editingId = null;
+            const root = { id: 'root', name: '우리집', type: 'folder', children: [] };
+            const spots = [
+                { id: 'f1', name: '내 방', type: 'folder', children: [] },
+                { id: 'f2', name: '거실', type: 'folder', children: [] },
+                { id: 'f3', name: '옷방', type: 'folder', children: [] }
+            ];
+            
+            const subSpots = [
+                { id: 's1', name: '책상', type: 'folder', children: [] },
+                { id: 's2', name: '침대 밑', type: 'folder', children: [] },
+                { id: 's3', name: '소파 틈', type: 'folder', children: [] },
+                { id: 's4', name: 'TV 뒤', type: 'folder', children: [] },
+                { id: 's5', name: '비밀 상자', type: 'folder', children: [] }
+            ];
+
+            spots[0].children.push(subSpots[0], subSpots[1]);
+            spots[1].children.push(subSpots[2], subSpots[3]);
+            spots[2].children.push(subSpots[4]);
+            root.children.push(...spots);
+
+            const moneyTarget = subSpots[Math.floor(Math.random() * subSpots.length)];
+            moneyTarget.children.push({
+                id: 'money', 
+                name: '제목없음.jpg', 
+                type: 'file', 
+                visual: "50,000",
+                theme: "theme-money",
+                desc: "심봤다! 드디어 보물을 찾았어요!\n그런데 파일 이름이 '제목없음'이라 찾기 힘들었죠?\n이제 파일 아래의 이름을 클릭해서 바꿔보세요!" 
+            });
+
+            const shuffled = [...distractors].sort(() => Math.random() - 0.5);
+            shuffled.forEach((file, i) => {
+                subSpots[i % subSpots.length].children.push({...file, type: 'file'});
+            });
+
+            return root;
+        };
+
+        let fileSystem = getRandomFileSystem();
+        let currentFolder = fileSystem;
+        let historyStack = [];
+
+        function render() {
+            const list = document.getElementById('icon-list');
+            const pathDisplay = document.getElementById('path-display');
+            
+            pathDisplay.innerText = historyStack.concat(currentFolder).map(f => f.name).join(' > ');
+            list.innerHTML = '';
+
+            currentFolder.children.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'icon';
+                div.onclick = (e) => { e.stopPropagation(); selectIcon(div); };
+                
+                div.ondblclick = (e) => {
+                    e.stopPropagation();
+                    item.type === 'folder' ? openFolder(item) : openFile(item);
+                };
+
+                const iconSvg = item.type === 'folder' ? 
+                    `<svg class="folder-svg" viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>` :
+                    `<svg class="file-svg" viewBox="0 0 24 24"><path d="M13 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V9l-7-7zM13 9V3.5L18.5 9H13z"/></svg>`;
+
+                div.innerHTML = iconSvg;
+
+                if (item.id === editingId) {
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.className = 'name-input';
+                    input.value = item.name;
+                    input.onclick = (e) => e.stopPropagation();
+                    input.onkeydown = (e) => {
+                        if (e.key === 'Enter') finishRename(item, input.value);
+                    };
+                    input.onblur = () => finishRename(item, input.value);
+                    div.appendChild(input);
+                    setTimeout(() => input.focus(), 10);
+                } else {
+                    const span = document.createElement('span');
+                    span.className = 'name-label';
+                    span.innerText = item.name;
+                    
+                    if (item.id === 'money' && isMoneyFound) {
+                        span.style.cursor = 'text';
+                        span.onclick = (e) => {
+                            e.stopPropagation();
+                            editingId = item.id;
+                            render();
+                        };
+                    }
+                    div.appendChild(span);
+                }
+
+                list.appendChild(div);
+            });
+        }
+
+        function finishRename(item, newName) {
+            editingId = null;
+            if (newName.trim()) {
+                const finalName = newName.includes('.') ? newName : newName + ".jpg";
+                item.name = finalName;
+            }
+            render();
+        }
+
+        function selectIcon(el) { deselectAll(); el.classList.add('selected'); }
+        function deselectAll() { 
+            document.querySelectorAll('.icon').forEach(el => el.classList.remove('selected')); 
+        }
+
+        function openFolder(folder) { historyStack.push(currentFolder); currentFolder = folder; render(); }
+        function goBack() { if (historyStack.length > 0) { currentFolder = historyStack.pop(); render(); } }
+
+        function openFile(file) {
+            const overlay = document.getElementById('file-overlay');
+            const visual = document.getElementById('item-visual');
+            
+            if (file.id === 'money') {
+                isMoneyFound = true;
+                editingId = file.id;
+            }
+
+            visual.className = `item-visual animate-bounce ${file.theme}`;
+            visual.innerText = file.visual;
+            document.getElementById('item-title').innerText = file.id === 'money' ? "보물 발견!" : file.name;
+            document.getElementById('item-desc').innerText = file.desc;
+            overlay.style.display = 'flex';
+        }
+
+        function closeFile() { 
+            document.getElementById('file-overlay').style.display = 'none'; 
+            render(); 
+        }
+
+        function resetGame() { 
+            if(confirm("보물을 다시 숨길까요?")) {
+                fileSystem = getRandomFileSystem();
+                currentFolder = fileSystem;
+                historyStack = [];
+                render();
+            }
+        }
+
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+        }, 1000);
+
+        window.onload = render;
+    </script>
+</body>
+</html>
